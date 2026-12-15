@@ -4,7 +4,7 @@ source common
 
 # Support usage like: check -b <branch_name> or check <branch_name>
 CREATE_BRANCH=""
-while getopts "b:p:h" opt; do
+while getopts "b:ph" opt; do
     case $opt in
         b)
             CREATE_BRANCH="$OPTARG"
@@ -39,9 +39,10 @@ if [ -n "$1" ]; then
 fi
 
 if [ -n "$DO_PULL" ]; then
-    info "Pulling latest changes from branch [$1]"
-    git pull origin "$1" --rebase=false --no-edit
-    check_cmd "Failed to pull latest changes from branch [$1]"
+    BRANCH=${1:-$(git rev-parse --abbrev-ref HEAD)}
+    info "Pulling latest changes from branch [$BRANCH]"
+    git pull origin "$BRANCH" --rebase=false --no-edit
+    check_cmd "Failed to pull latest changes from branch [$BRANCH]"
 fi
 
 exit 0

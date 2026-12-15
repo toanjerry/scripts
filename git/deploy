@@ -19,9 +19,6 @@ while getopts "m:h" opt; do
 done
 shift $((OPTIND - 1))
 
-push $MERGE_MSG
-check_cmd "Failed to push code to remote"
-
 # Get the current branch name
 CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
 
@@ -39,6 +36,23 @@ else
     TARGET_BRANCH=$2
 fi
 
+MSG_ARGS=()
+[ -n "$MERGE_MSG" ] && MSG_ARGS=(-m "$MERGE_MSG")
+
+if [ "$SOURCE_BRANCH" == "$CURRENT_BRANCH" ]; then
+    push "${MSG_ARGS[@]}"
+    check_cmd "Failed to push code to remote"
+else
+    # Uncommitted changes here belong to the current branch, not to the source branch
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        err "[$CURRENT_BRANCH] has uncommitted changes, commit or stash them before deploying [$SOURCE_BRANCH]. Exiting."
+        exit 1
+    fi
+    info "Pushing code to [$SOURCE_BRANCH]"
+    git push origin "$SOURCE_BRANCH"
+    check_cmd "Failed to push code to remote"
+fi
+
 sep
 
 info "Checking out [$TARGET_BRANCH]"
@@ -52,7 +66,7 @@ check_cmd "Failed to pull latest changes from target branch"
 sep
 
 info "Merging code from [$SOURCE_BRANCH]"
-git merge "$SOURCE_BRANCH" --no-edit
+git merge "$SOURCE_BRANCH" --no-edit "${MSG_ARGS[@]}"
 check_cmd "Failed to merge code from $SOURCE_BRANCH"
 
 info "Pushing code to [$TARGET_BRANCH]"

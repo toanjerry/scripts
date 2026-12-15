@@ -35,13 +35,34 @@ sep
 
 info "Committing changes"
 
+# Stop on unresolved conflicts: 'git add .' would mark them as resolved and push the markers
+UNMERGED=$(git diff --name-only --diff-filter=U)
+if [ -n "$UNMERGED" ]; then
+    err "Unresolved conflicts, fix them then 'git add' these files:"
+    echo "$UNMERGED"
+    exit 1
+fi
+
 git add .
+check_cmd "Failed to stage changes"
+
+if git diff --cached | grep -qE '^\+(<<<<<<<|>>>>>>>) '; then
+    err "Conflict markers found in:"
+    git diff --cached --name-only -G '^(<<<<<<<|>>>>>>>) '
+    exit 1
+fi
 
 if [ -z "$COMMIT_MSG" ]; then
     COMMIT_MSG="Mirror update - automated commit"
 fi
 
-git commit -m "$COMMIT_MSG" || info "No changes to commit"
+# A resolved merge must be committed even when it changes no file
+if git diff --cached --quiet && ! git rev-parse -q --verify MERGE_HEAD > /dev/null; then
+    info "No changes to commit"
+else
+    git commit -m "$COMMIT_MSG"
+    check_cmd "Failed to commit changes"
+fi
 
 info "Pushing changes with: git push ${ARGS[*]}"
 git push "${ARGS[@]}"
